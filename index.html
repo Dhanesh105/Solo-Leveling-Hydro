@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System: Hydration Hunter</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#00d4ff">
+    <style>
+        :root {
+            --bg-dark: #030712;
+            --panel-bg: rgba(10, 15, 30, 0.85);
+            --sys-blue: #00d4ff;
+            --sys-blue-glow: 0 0 12px rgba(0, 212, 255, 0.6);
+            --sys-red: #ff2a2a;
+            --text-main: #f8fafc;
+            --text-muted: #64748b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(circle at center, #0a192f 0%, var(--bg-dark) 100%);
+            color: var(--text-main);
+            font-family: 'Rajdhani', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        /* Scanline Overlay */
+        body::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .system-window {
+            background: var(--panel-bg);
+            border: 2px solid var(--sys-blue);
+            box-shadow: var(--sys-blue-glow), inset 0 0 20px rgba(0, 212, 255, 0.1);
+            border-radius: 4px;
+            width: 100%;
+            max-width: 480px;
+            padding: 25px;
+            position: relative;
+            z-index: 10;
+            display: none; 
+            flex-direction: column;
+            gap: 20px;
+            animation: bootUp 0.5s ease-out;
+        }
+
+        @keyframes bootUp {
+            0% { transform: scale(0.95); opacity: 0; filter: blur(5px); }
+            100% { transform: scale(1); opacity: 1; filter: blur(0); }
+        }
+
+        .system-header {
+            color: var(--sys-blue);
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-shadow: 0 0 8px var(--sys-blue);
+            border-bottom: 1px solid rgba(0, 212, 255, 0.3);
+            padding-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .hunter-profile {
+            background: rgba(0, 212, 255, 0.05);
+            border-left: 4px solid var(--sys-blue);
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .hunter-name { font-size: 1.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;}
+        .hunter-class { 
+            font-size: 1.2rem; 
+            color: #fff; 
+            text-transform: uppercase; 
+            background: var(--sys-blue);
+            color: #000;
+            padding: 2px 10px;
+            border-radius: 2px;
+            font-weight: 700;
+            box-shadow: 0 0 10px var(--sys-blue);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .stat-box {
+            background: rgba(0,0,0,0.5);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            padding: 15px;
+            text-align: center;
+        }
+
+        .stat-label { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; }
+        .stat-value { font-size: 1.8rem; font-weight: 700; color: var(--sys-blue); text-shadow: 0 0 8px var(--sys-blue); }
+
+        .progress-labels {
+            display: flex; justify-content: space-between;
+            font-weight: 700; margin-bottom: 8px; color: var(--text-main);
+        }
+        .progress-track {
+            width: 100%; height: 12px;
+            background: #000; border: 1px solid var(--sys-blue);
+        }
+        .progress-fill {
+            height: 100%; width: 0%;
+            background: var(--sys-blue);
+            box-shadow: 0 0 15px var(--sys-blue);
+            transition: width 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .action-area {
+            position: relative;
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px;
+            margin-top: 10px;
+        }
+
+        .sys-btn {
+            background: rgba(0, 212, 255, 0.05);
+            border: 1px solid var(--sys-blue);
+            color: var(--sys-blue);
+            padding: 15px;
+            font-family: inherit; font-size: 1.1rem; font-weight: 700;
+            text-transform: uppercase; cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .sys-btn:hover:not(:disabled) {
+            background: var(--sys-blue); color: #000;
+            box-shadow: 0 0 20px var(--sys-blue);
+        }
+        .sys-btn:disabled {
+            border-color: var(--text-muted);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            background: transparent;
+            box-shadow: none;
+        }
+
+        .cooldown-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--sys-red);
+            text-shadow: 0 0 10px var(--sys-red);
+            z-index: 5;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .cooldown-overlay.active { opacity: 1; pointer-events: all; }
+
+        .history-stats {
+            display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
+            text-align: center; border-top: 1px solid rgba(0, 212, 255, 0.3); padding-top: 20px;
+        }
+        .hist-val { font-size: 1.2rem; font-weight: 700; color: #fff; }
+
+        /* Animation Layer for Clicks */
+        .anim-layer {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--sys-blue);
+            font-size: 1.5rem;
+            font-weight: 700;
+            text-shadow: 0 0 10px var(--sys-blue);
+            pointer-events: none;
+            opacity: 0;
+            z-index: 20;
+        }
+
+        @keyframes statRise {
+            0% { opacity: 0; transform: translate(-50%, -20px) scale(0.8); }
+            20% { opacity: 1; transform: translate(-50%, -40px) scale(1.1); }
+            80% { opacity: 1; transform: translate(-50%, -60px) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -80px) scale(0.9); }
+        }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; z-index: 100; padding: 20px;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        .modal-content {
+            background: #050a10; border: 2px solid var(--sys-blue);
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.2);
+            padding: 30px; width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 15px;
+        }
+        .modal-title { font-size: 1.5rem; color: var(--sys-blue); text-transform: uppercase; text-shadow: 0 0 8px var(--sys-blue); }
+        
+        .input-group label { font-size: 0.9rem; color: var(--text-muted); text-transform: uppercase;}
+        .input-group input {
+            background: #000; border: 1px solid var(--sys-blue); color: #fff;
+            padding: 12px; font-family: inherit; font-size: 1rem; outline: none; width: 100%; margin-top: 5px;
+        }
+        .input-group input:focus { box-shadow: 0 0 10px rgba(0, 212, 255, 0.3); }
+    </style>
+</head>
+<body>
+
+    <div class="system-window" id="main-ui">
+        <div class="system-header">
+            <span>[ SYSTEM ONLINE ]</span>
+            <button class="sys-btn" style="padding: 2px 10px; font-size: 0.8rem; border: none; border-bottom: 1px solid" onclick="toggleNotifications()" id="notif-btn">ALERTS: OFF</button>
+        </div>
+
+        <div class="hunter-profile">
+            <div class="hunter-name" id="ui-name">HUNTER</div>
+            <div class="hunter-class" id="ui-rank">E-RANK</div>
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-label">Daily Goal</div>
+                <div class="stat-value"><span id="goal-water">3.0</span>L</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Next Quest</div>
+                <div class="stat-value" id="timer-display">30:00</div>
+            </div>
+        </div>
+
+        <div>
+            <div class="progress-labels">
+                <span>HP (Hydration Points)</span>
+                <span><span id="current-water">0</span>L / <span id="ui-goal-text">3.0</span>L</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="water-bar"></div>
+            </div>
+        </div>
+
+        <div class="action-area">
+            <button class="sys-btn action-btn" onclick="consumeItem(0.25)">[ Drink 250ml ]</button>
+            <button class="sys-btn action-btn" onclick="consumeItem(0.50)">[ Drink 500ml ]</button>
+            <div class="cooldown-overlay" id="cooldown-screen">LOCKED: <span id="cd-timer">30:00</span></div>
+        </div>
+
+        <div class="history-stats">
+            <div>
+                <div class="stat-label">Week</div>
+                <div class="hist-val"><span id="stat-week">0</span>L</div>
+            </div>
+            <div>
+                <div class="stat-label">Month</div>
+                <div class="hist-val"><span id="stat-month">0</span>L</div>
+            </div>
+            <div>
+                <div class="stat-label">Total</div>
+                <div class="hist-val"><span id="stat-total">0</span>L</div>
+            </div>
+        </div>
+
+        <div class="anim-layer" id="anim-text">[ + Stats Increased ]</div>
+    </div>
+
+    <div class="modal-overlay" id="setup-modal">
+        <div class="modal-content">
+            <h2 class="modal-title">System Initialization</h2>
+            <div class="input-group">
+                <label>Player Name</label>
+                <input type="text" id="setup-name" placeholder="Sung Jin-Woo" required>
+            </div>
+            <div class="input-group">
+                <label>Daily Target (Liters)</label>
+                <input type="number" id="setup-goal" value="3.0" step="0.5" min="1" required>
+            </div>
+            <button class="sys-btn" style="margin-top: 10px;" onclick="saveSetup()">ARISE</button>
+        </div>
+    </div>
+
+    <script>
+        let userData = { name: '', goal: 3.0 };
+        let hydrationLogs = {}; 
+        let cooldownEnd = 0; 
+        let cdInterval;
+        let notificationsEnabled = false;
+
+        const mainUI = document.getElementById('main-ui');
+        const setupModal = document.getElementById('setup-modal');
+        const cdScreen = document.getElementById('cooldown-screen');
+        const cdTimerDisplay = document.getElementById('cd-timer');
+        const animText = document.getElementById('anim-text');
+
+        // --- System Audio Generator ---
+        function playSystemSound() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            const ctx = new AudioContext();
+            
+            // First beep
+            const osc1 = ctx.createOscillator();
+            const gain1 = ctx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(880, ctx.currentTime); // A5
+            gain1.gain.setValueAtTime(0, ctx.currentTime);
+            gain1.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 0.05);
+            gain1.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+            osc1.connect(gain1); gain1.connect(ctx.destination);
+            osc1.start(ctx.currentTime); osc1.stop(ctx.currentTime + 0.3);
+
+            // Second higher beep
+            const osc2 = ctx.createOscillator();
+            const gain2 = ctx.createGain();
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(1760, ctx.currentTime + 0.1); // A6
+            gain2.gain.setValueAtTime(0, ctx.currentTime + 0.1);
+            gain2.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 0.15);
+            gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+            osc2.connect(gain2); gain2.connect(ctx.destination);
+            osc2.start(ctx.currentTime + 0.1); osc2.stop(ctx.currentTime + 0.6);
+        }
+
+        // --- Initialization ---
+        function initSystem() {
+            const storedUser = localStorage.getItem('solo_user');
+            const storedLogs = localStorage.getItem('solo_logs');
+            const storedCD = localStorage.getItem('solo_cooldown');
+
+            if (storedLogs) hydrationLogs = JSON.parse(storedLogs);
+            if (storedCD) cooldownEnd = parseInt(storedCD);
+
+            if (storedUser) {
+                userData = JSON.parse(storedUser);
+                startApp();
+            } else {
+                setupModal.classList.add('active');
+            }
+        }
+
+        function saveSetup() {
+            userData.name = document.getElementById('setup-name').value || 'Hunter';
+            userData.goal = parseFloat(document.getElementById('setup-goal').value) || 3.0;
+            localStorage.setItem('solo_user', JSON.stringify(userData));
+            setupModal.classList.remove('active');
+            startApp();
+        }
+
+        function startApp() {
+            mainUI.style.display = 'flex';
+            document.getElementById('ui-name').innerText = userData.name;
+            document.getElementById('goal-water').innerText = userData.goal.toFixed(1);
+            document.getElementById('ui-goal-text').innerText = userData.goal.toFixed(1);
+            
+            updateUI();
+            checkCooldown();
+        }
+
+        // --- Core Logic ---
+        function getTodayStr() {
+            const now = new Date();
+            return new Date(now.getTime() - (now.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+        }
+
+        function consumeItem(amount) {
+            if (Date.now() < cooldownEnd) return; // Prevent if locked
+
+            playSystemSound();
+            
+            // Visual Animation
+            animText.innerText = `[ +${amount * 1000}ml Consumed ]`;
+            animText.style.animation = 'none';
+            void animText.offsetWidth; // Trigger reflow
+            animText.style.animation = 'statRise 2s ease-out forwards';
+
+            // Add Water
+            const today = getTodayStr();
+            hydrationLogs[today] = (hydrationLogs[today] || 0) + amount;
+            localStorage.setItem('solo_logs', JSON.stringify(hydrationLogs));
+
+            // Start 30 Min Cooldown
+            cooldownEnd = Date.now() + (30 * 60 * 1000); 
+            localStorage.setItem('solo_cooldown', cooldownEnd.toString());
+            
+            updateUI();
+            checkCooldown();
+        }
+
+        // --- UI & Rank Updates ---
+        function updateUI() {
+            const today = getTodayStr();
+            const currentWater = hydrationLogs[today] || 0;
+            
+            document.getElementById('current-water').innerText = currentWater.toFixed(2);
+            let percentage = (currentWater / userData.goal) * 100;
+            document.getElementById('water-bar').style.width = `${Math.min(percentage, 100)}%`;
+
+            // Calculate Stats
+            let weeklyTotal = 0, monthlyTotal = 0, allTimeTotal = 0;
+            const now = new Date();
+            const currentMonthStr = today.substring(0, 7); 
+            const weekAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+
+            for (const [dateStr, amount] of Object.entries(hydrationLogs)) {
+                allTimeTotal += amount;
+                if (dateStr.startsWith(currentMonthStr)) monthlyTotal += amount;
+                if (new Date(dateStr) >= weekAgo) weeklyTotal += amount;
+            }
+
+            document.getElementById('stat-week').innerText = weeklyTotal.toFixed(1);
+            document.getElementById('stat-month').innerText = monthlyTotal.toFixed(1);
+            document.getElementById('stat-total').innerText = allTimeTotal.toFixed(1);
+
+            // Dynamic Rank based on Monthly Total
+            let rank = 'E-RANK';
+            let rankColor = '#64748b'; // Gray
+            if (monthlyTotal >= 150) { rank = 'S-RANK'; rankColor = '#ffaa00'; } // Gold
+            else if (monthlyTotal >= 100) { rank = 'A-RANK'; rankColor = '#ff2a2a'; } // Red
+            else if (monthlyTotal >= 75) { rank = 'B-RANK'; rankColor = '#aa00ff'; } // Purple
+            else if (monthlyTotal >= 50) { rank = 'C-RANK'; rankColor = '#00d4ff'; } // Blue
+            else if (monthlyTotal >= 25) { rank = 'D-RANK'; rankColor = '#00ff88'; } // Green
+            
+            const rankEl = document.getElementById('ui-rank');
+            rankEl.innerText = rank;
+            rankEl.style.background = rankColor;
+            rankEl.style.boxShadow = `0 0 10px ${rankColor}`;
+        }
+
+        // --- Cooldown / Timer Logic ---
+        function checkCooldown() {
+            clearInterval(cdInterval);
+            const btns = document.querySelectorAll('.action-btn');
+            
+            function updateTick() {
+                const remaining = cooldownEnd - Date.now();
+                if (remaining > 0) {
+                    btns.forEach(b => b.disabled = true);
+                    cdScreen.classList.add('active');
+                    
+                    let mins = Math.floor((remaining / 1000) / 60);
+                    let secs = Math.floor((remaining / 1000) % 60);
+                    const timeStr = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+                    cdTimerDisplay.innerText = timeStr;
+                    document.getElementById('timer-display').innerText = timeStr;
+                } else {
+                    btns.forEach(b => b.disabled = false);
+                    cdScreen.classList.remove('active');
+                    document.getElementById('timer-display').innerText = "READY";
+                    clearInterval(cdInterval);
+                    
+                    // Trigger notification when cooldown finishes
+                    if(Date.now() - cooldownEnd < 2000) { // Only notify if it just finished
+                        sendNotification("Quest Available", "Cooldown complete. Drink water to maintain stats.");
+                        playSystemSound();
+                    }
+                }
+            }
+            
+            updateTick();
+            cdInterval = setInterval(updateTick, 1000);
+        }
+
+        // --- Notifications ---
+        function toggleNotifications() {
+            if (!("Notification" in window)) return;
+            if (Notification.permission === "granted") {
+                alert("Alerts are already active in the background.");
+            } else {
+                Notification.requestPermission().then(permission => {
+                    if (permission === "granted") {
+                        document.getElementById('notif-btn').innerText = "ALERTS: ON";
+                        notificationsEnabled = true;
+                        sendNotification("System Active", "Hydration alerts enabled.");
+                    }
+                });
+            }
+        }
+
+        function sendNotification(title, body) {
+            if (("Notification" in window) && Notification.permission === "granted") {
+                new Notification(title, { body: body });
+            }
+        }
+
+        if (("Notification" in window) && Notification.permission === "granted") {
+            document.getElementById('notif-btn').innerText = "ALERTS: ON";
+            notificationsEnabled = true;
+        }
+
+        // --- PWA Service Worker Registration ---
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('System initialized: ', reg.scope))
+                    .catch(err => console.error('System boot failure: ', err));
+            });
+        }
+
+        initSystem();
+    </script>
+</body>
+</html>
